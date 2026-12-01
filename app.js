@@ -66,7 +66,7 @@
 
   // عبارات تشجيع وتوجيه (تُسجَّل صوتيًا)
   var PHRASES = {
-    welcome: 'أَهْلًا يَا بَطَل! أَنَا سُوزِي، هَيَّا نَقْرَأ مَعًا',
+    welcome: 'أَهْلًا يَا بَطَل! أَنَا مُسَاعِدَتُكَ بِالذَّكَاءِ الاِصْطِنَاعِيّ، هَيَّا نَقْرَأ مَعًا',
     great1: 'أَحْسَنْت! قِرَاءَةٌ رَائِعَة',
     great2: 'مُمْتَاز يَا بَطَل!',
     great3: 'مَا شَاءَ الله! أَنْتَ مُبْدِع',
@@ -89,7 +89,7 @@
     tilesMode: 'لَا مُشْكِلَة! سَنَلْعَبُ بِالضَّغْطِ عَلَى الكَلِمَات',
     gameDone: 'أَحْسَنْتَ! أَنْهَيْتَ اللُّعْبَة',
     allDone: 'أَنْتَ بَطَلُ الحُرُوفِ الحَقِيقِيّ!',
-    soundTest: 'هَلْ تَسْمَعُنِي؟ أَنَا سُوزِي'
+    soundTest: 'هَلْ تَسْمَعُنِي؟ أَنَا مُسَاعِدَتُكَ بِالذَّكَاءِ الاِصْطِنَاعِيّ'
   };
 
 
@@ -461,7 +461,7 @@
     $app.innerHTML = ticker() + '<div class="start rise">' +
       '<div class="sticker">LETTER HEROES</div><div class="logo">أبطال <span class="hl">الحروف</span><small>مغامرة القراءة بالمقاطع · بالذكاء الاصطناعي</small></div>' +
       '<div class="hero-stage" id="hs">' + (draft.photo ? AV.photoSVG(draft.photo) : AV.charSVG(ch)) + '</div>' +
-      '<div class="suzi-row"><img src="img/suzi.jpg" alt="سوزي"><div class="bubble">أهلًا يا بطل! أنا <b>سوزي</b>، مرشدتك في المغامرة. اختر بطلك واكتب اسمك 🤍</div></div>' +
+      '<div class="suzi-row"><img src="img/guide.jpg" alt="مساعدتك بالذكاء الاصطناعي"><div class="bubble">أهلًا يا بطل! أنا <b>مساعدتك بالذكاء الاصطناعي</b>، مرشدتك في المغامرة. اختر بطلك واكتب اسمك 🤍</div></div>' +
       '<div class="hint">اختر بطلك أو أضف صورتك (اختياري)</div>' +
       '<div class="chars" id="chars">' + HD.CHARACTERS.map(function (c) { return '<button class="char' + (c.id === draft.charId ? ' sel' : '') + '" data-id="' + c.id + '">' + AV.charSVG(c) + '<span>' + c.name + '</span></button>'; }).join('') + '</div>' +
       '<div class="row"><label class="photo-btn">📷 صورتي على البطل<input id="ph" type="file" accept="image/*" capture="user" hidden></label>' + (draft.photo ? '<button class="photo-btn" id="noph">إزالة الصورة</button>' : '') + '</div>' +
@@ -487,7 +487,7 @@
   /* ---- الخريطة ---- */
   function stars(n) { return '⭐'.repeat(n) + '☆'.repeat(3 - n); }
   function renderMap() {
-    var ci = curIdx(), html = ticker() + topbar(false) + '<div class="hero-banner glass rise">' + avatarHTML() + '<div><span class="sticker y">LEVEL UP</span><h2>مرحبًا يا ' + esc(S.name || 'بطل') + '!</h2><p>' + LEVELS.filter(lvDone).length + ' من ' + LEVELS.length + ' مستوى · ' + S.points + ' نقطة</p><button class="btn ghost" id="sz" style="margin-top:8px;padding:6px 14px"><img src="img/suzi.jpg" alt="" style="width:26px;height:26px;border-radius:8px;border:2px solid #111"> سوزي تتكلم 🔊</button></div></div>';
+    var ci = curIdx(), html = ticker() + topbar(false) + '<div class="hero-banner glass rise">' + avatarHTML() + '<div><span class="sticker y">LEVEL UP</span><h2>مرحبًا يا ' + esc(S.name || 'بطل') + '!</h2><p>' + LEVELS.filter(lvDone).length + ' من ' + LEVELS.length + ' مستوى · ' + S.points + ' نقطة</p><button class="btn ghost" id="sz" style="margin-top:8px;padding:6px 14px"><img src="img/guide.jpg" alt="" style="width:26px;height:26px;border-radius:8px;border:2px solid #111"> مساعدتك تتكلم 🔊</button></div></div>';
     WORLDS.forEach(function (w) {
       var ls = LEVELS.filter(function (l) { return l.w === w.id; }), done = ls.filter(lvDone).length;
       html += '<section class="world w' + w.id + ' glass rise"><div class="wt"><div class="wem">' + w.em + '</div><div style="flex:1"><h2>العالم ' + w.id + ': ' + w.name + '</h2><p>' + w.desc + '</p></div><span class="pill">' + done + '/' + ls.length + '</span></div><div class="bar"><i style="width:' + (done / ls.length * 100) + '%"></i></div></section>';
@@ -507,7 +507,7 @@
     wireTop(function () { });
     $app.querySelectorAll('.node').forEach(function (b) { b.onclick = function () { ac(); SFX.tap(); startLevel(LEVELS[+b.dataset.i]); }; });
     document.getElementById('sm').onclick = function () { ac(); var w = weakItems(4); if (!w.length) { toast('أنهِ مستوى واحدًا على الأقل ليتعرّف الذكاء الاصطناعي على أسلوبك'); return; } startLevel({ id: 'smart', smart: true, items: w, w: 0, n: 0 }); };
-    var szb = document.getElementById('sz'); if (szb) szb.onclick = function () { unlockAudio(); stopAudio(); play('n:' + HD.PHRASES.mapIntro, HD.PHRASES.mapIntro); toast('سوزي: اختر مستوى من الخريطة وأنا معك'); };
+    var szb = document.getElementById('sz'); if (szb) szb.onclick = function () { unlockAudio(); stopAudio(); play('n:' + HD.PHRASES.mapIntro, HD.PHRASES.mapIntro); toast('مساعدتك الذكية: اختر مستوى من الخريطة وأنا معك'); };
     $app.querySelectorAll('.gcard').forEach(function (b) { b.onclick = function () { ac(); SFX.tap(); startGame(b.dataset.g); }; });
     requestAnimationFrame(drawTrails);
     var cur = $app.querySelector('.node.cur'); if (cur) setTimeout(function () { cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 150);
@@ -635,7 +635,7 @@
     $app.innerHTML = '<div class="play rise">' + topbar(true) +
       '<div class="row" style="justify-content:space-between"><span class="pill">' + (lv.smart ? '🧠 تمرين البطل الذكي' : 'المستوى ' + lv.n) + '</span><div class="gates">' + gems + '</div></div>' +
       '<div class="stage glass tilt">' + head + '<div class="read ' + (S.set.color ? 'color ' : '') + (it.kind === 'sentence' ? (it.text.split(' ').length > 7 ? 'story' : 'long') : '') + '" id="rd">' + readHTML(it.text) + '</div>' +
-      '<div class="coach"><div class="me suzi"><img src="img/suzi.jpg" alt="سوزي"></div><div class="bubble" id="bub">اضغط 🔊 واستمع، ثم اقرأ!</div></div><div class="heard" id="hd"></div></div>' +
+      '<div class="coach"><div class="me suzi"><img src="img/guide.jpg" alt="مساعدتك بالذكاء الاصطناعي"></div><div class="bubble" id="bub">اضغط 🔊 واستمع، ثم اقرأ!</div></div><div class="heard" id="hd"></div></div>' +
       (tiles && SR === undefined ? '<div class="banner">متصفحك لا يدعم التعرّف على الصوت، فاللعب بالنقر على الكلمات. لتجربة الميكروفون افتح اللعبة في Chrome أو Safari.</div>' : '') +
       '<div id="ctl"></div></div>';
     wireTop(function () { var m = modal('<h2 class="gold">نكمل لاحقًا؟</h2><p>تقدّمك محفوظ.</p><div class="row" style="margin-top:12px"><button class="btn ghost" id="c1">أكمل اللعب</button><button class="btn pink" id="c2">الخريطة</button></div>'); m.querySelector('#c1').onclick = m.close; m.querySelector('#c2').onclick = function () { go('map'); }; });
@@ -914,7 +914,7 @@
       '<button class="btn ghost" id="s1">' + (S.set.sound ? '🔊 الصوت: يعمل' : '🔇 الصوت: متوقف') + '</button>' +
       '<button class="btn ghost" id="s2">' + (S.set.color ? '🎨 تلوين المقاطع: يعمل' : '🎨 تلوين المقاطع: متوقف') + '</button>' +
       '<button class="btn ghost" id="s3">' + (S.set.mode === 'tiles' ? '🧩 طريقة اللعب: بالنقر' : S.set.mode === 'mic' ? '🎤 طريقة اللعب: ميكروفون' : '✨ طريقة اللعب: تلقائي') + '</button>' +
-      '<button class="btn ghost" id="s6">🔊 اختبار صوت سوزي</button><button class="btn ghost" id="s4">🦸 تغيير البطل</button><button class="btn ghost" id="s5">🧠 كيف يعمل الذكاء الاصطناعي؟</button>' + '</div>');
+      '<button class="btn ghost" id="s6">🔊 اختبار صوت المساعدة</button><button class="btn ghost" id="s4">🦸 تغيير البطل</button><button class="btn ghost" id="s5">🧠 كيف يعمل الذكاء الاصطناعي؟</button>' + '</div>');
     m.querySelector('#s1').onclick = function () { S.set.sound = !S.set.sound; if (!S.set.sound) stopAudio(); save(); m.close(); openSettings(); };
     m.querySelector('#s2').onclick = function () { S.set.color = !S.set.color; save(); m.close(); if (view === 'play') renderGate(); else openSettings(); };
     m.querySelector('#s3').onclick = function () { S.set.mode = S.set.mode === 'auto' ? 'mic' : S.set.mode === 'mic' ? 'tiles' : 'auto'; G && (G.forceTiles = false); save(); m.close(); if (view === 'play') attemptUI(); openSettings(); };
