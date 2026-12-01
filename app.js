@@ -66,7 +66,7 @@
 
   // عبارات تشجيع وتوجيه (تُسجَّل صوتيًا)
   var PHRASES = {
-    welcome: 'أَهْلًا يَا بَطَل! هَيَّا نَقْرَأ مَعًا',
+    welcome: 'أَهْلًا يَا بَطَل! أَنَا سُوزِي، هَيَّا نَقْرَأ مَعًا',
     great1: 'أَحْسَنْت! قِرَاءَةٌ رَائِعَة',
     great2: 'مُمْتَاز يَا بَطَل!',
     great3: 'مَا شَاءَ الله! أَنْتَ مُبْدِع',
@@ -81,8 +81,17 @@
     build: 'رَكِّبِ الكَلِمَةَ مِنْ مَقَاطِعِهَا',
     order: 'رَتِّبِ الكَلِمَاتِ لِتَصِيرَ جُمْلَةً',
     hunt: 'اِصْطَدِ الحَرْفَ المَطْلُوب',
-    tryAgain: 'قَرِيب، اِسْمَع وَجَرِّب مَرَّةً أُخْرَى'
+    tryAgain: 'قَرِيب، اِسْمَع وَجَرِّب مَرَّةً أُخْرَى',
+    mapIntro: 'اِخْتَر مُسْتَوًى مِنَ الخَرِيطَة، وَأَنَا مَعَكَ فِي كُلِّ خُطْوَة',
+    gateIntro: 'اِسْمَعْنِي أَوَّلًا، ثُمَّ اِقْرَأ أَنْتَ',
+    micHelp: 'لَمْ أَسْمَعْكَ جَيِّدًا. قَرِّبِ الهَاتِفَ مِنْ فَمِكَ وَجَرِّب مَرَّةً أُخْرَى',
+    micDenied: 'أَحْتَاجُ إِذْنَ المِيكْرُوفُون. اِضْغَطْ عَلَى القُفْلِ بِجَانِبِ العُنْوَانِ وَاخْتَرْ السَّمَاح',
+    tilesMode: 'لَا مُشْكِلَة! سَنَلْعَبُ بِالضَّغْطِ عَلَى الكَلِمَات',
+    gameDone: 'أَحْسَنْتَ! أَنْهَيْتَ اللُّعْبَة',
+    allDone: 'أَنْتَ بَطَلُ الحُرُوفِ الحَقِيقِيّ!',
+    soundTest: 'هَلْ تَسْمَعُنِي؟ أَنَا سُوزِي'
   };
+
 
   var CHARACTERS = [
     { id: 'h1', name: 'سُلطان', img: 'heroes/h1.jpg', voice: 'ar-KW-FahedNeural', pitch: '+0Hz' },
@@ -260,7 +269,8 @@
   var HD = window.HD, AV = window.AV;
   var DEMO = /[?&]demo=1/.test(location.search);
   var $app = document.getElementById('app');
-  var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  var INAPP = /FBAN|FBAV|Instagram|WhatsApp|Snapchat|MicroMessenger|TikTok|; wv\)|GSA\//i.test(navigator.userAgent);
+  var SR = INAPP ? undefined : (window.SpeechRecognition || window.webkitSpeechRecognition);
 
   /* ============ التخزين ============ */
   var KEY = 'huroof-v1';
@@ -303,12 +313,14 @@
   function curIdx() { for (var i = 0; i < LEVELS.length; i++) if (!lvDone(LEVELS[i])) return i; return -1; }
 
   /* ============ الصوت ============ */
-  var A = { idx: null, buf: null, urls: {}, cur: null, ready: null, vid: null };
+  var A = { idx: null, buf: null, urls: {}, cur: null, ready: null, vid: null, el: null, unlocked: false, suzi: null, lastWarn: 0 };
+  var SZ = { map: null };
+  A.suzi = fetch('suzi.json').then(function (r) { return r.json(); }).then(function (m) { SZ.map = m; }).catch(function () { });
   function loadVoice() {
-    var vid = charOf(S.charId).id; if (A.vid === vid) return; A.vid = vid; A.idx = null; A.buf = null; A.urls = {};
+    if (A.vid) return; A.vid = 'h2';
     A.ready = Promise.all([
-      fetch('audio-' + vid + '.json').then(function (r) { return r.json(); }),
-      fetch('audio-' + vid + '.pack').then(function (r) { return r.arrayBuffer(); })
+      fetch('audio-h2.json').then(function (r) { return r.json(); }),
+      fetch('audio-h2.pack').then(function (r) { return r.arrayBuffer(); })
     ]).then(function (x) { A.idx = x[0]; A.buf = x[1]; }).catch(function () { });
   }
   function clipURL(key) {
@@ -316,26 +328,41 @@
     if (!A.urls[key]) { var o = A.idx[key]; A.urls[key] = URL.createObjectURL(new Blob([A.buf.slice(o[0], o[0] + o[1])], { type: 'audio/mpeg' })); }
     return A.urls[key];
   }
+  function getEl() { if (!A.el) { A.el = new Audio(); A.el.preload = 'auto'; A.el.setAttribute('playsinline', ''); } return A.el; }
+  function unlockAudio() {
+    if (A.unlocked || A.cur) return; A.unlocked = true;
+    try { var e = getEl(); e.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA='; var p = e.play(); if (p && p.catch) p.catch(function (err) { if (err && err.name === 'NotAllowedError') A.unlocked = false; }); } catch (x) { A.unlocked = false; }
+    ac();
+  }
+  ['pointerdown', 'touchstart', 'click', 'keydown'].forEach(function (ev) { document.addEventListener(ev, unlockAudio, { passive: true }); });
+  function soundBlocked() {
+    if (Date.now() - A.lastWarn < 8000) return; A.lastWarn = Date.now();
+    toast('الصوت محجوب. اضغط 🔊 مرة واحدة، وتأكد أن صوت الجهاز مرفوع وأن وضع الصامت مغلق.', 4500);
+  }
   function speak(text, done) { setTimeout(done, 600); }
   function stopAudio() {
-    try { if (A.cur) { A.cur.onended = null; A.cur.pause(); } } catch (e) { }
+    try { if (A.el) { A.el.onended = null; A.el.onerror = null; A.el.pause(); } } catch (e) { }
     A.cur = null;
-    try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) { }
   }
   function play(key, text) {
     loadVoice();
     return new Promise(function (res) {
-      if (!S.set.sound) { setTimeout(res, 420); return; }
-      var done = false, tm;
-      function fin() { if (!done) { done = true; clearTimeout(tm); res(); } }
-      Promise.race([A.ready, wait(5000)]).then(function () {
+      if (!S.set.sound || key.indexOf('s:') === 0) { setTimeout(res, S.set.sound ? 60 : 420); return; }
+      var done = false, tm, el = getEl(), list = [], k = 0;
+      function fin() { if (!done) { done = true; clearTimeout(tm); el.onended = null; el.onerror = null; res(); } }
+      function next() {
         if (done) return;
-        var url = clipURL(key);
-        if (!url) { speak(text, fin); return; }
-        var a = new Audio(url); A.cur = a;
-        a.onended = fin; a.onerror = function () { speak(text, fin); };
-        tm = setTimeout(fin, 9000);
-        var p = a.play(); if (p && p.catch) p.catch(function () { fin(); });
+        var url = list[k++]; if (!url) return fin();
+        el.onended = fin; el.onerror = next; el.src = url; A.cur = el;
+        var p; try { p = el.play(); } catch (e) { return next(); }
+        if (p && p.catch) p.catch(function (err) { if (err && err.name === 'NotAllowedError') { soundBlocked(); fin(); } else next(); });
+      }
+      tm = setTimeout(fin, 14000);
+      Promise.race([Promise.all([A.suzi, A.ready]), wait(3000)]).then(function () {
+        if (done) return;
+        if (SZ.map && SZ.map[key]) list.push('audio/suzi/' + SZ.map[key]);
+        var u = clipURL(key); if (u) list.push(u);
+        next();
       });
     });
   }
@@ -434,6 +461,7 @@
     $app.innerHTML = ticker() + '<div class="start rise">' +
       '<div class="sticker">LETTER HEROES</div><div class="logo">أبطال <span class="hl">الحروف</span><small>مغامرة القراءة بالمقاطع · بالذكاء الاصطناعي</small></div>' +
       '<div class="hero-stage" id="hs">' + (draft.photo ? AV.photoSVG(draft.photo) : AV.charSVG(ch)) + '</div>' +
+      '<div class="suzi-row"><img src="img/suzi.jpg" alt="سوزي"><div class="bubble">أهلًا يا بطل! أنا <b>سوزي</b>، مرشدتك في المغامرة. اختر بطلك واكتب اسمك 🤍</div></div>' +
       '<div class="hint">اختر بطلك أو أضف صورتك (اختياري)</div>' +
       '<div class="chars" id="chars">' + HD.CHARACTERS.map(function (c) { return '<button class="char' + (c.id === draft.charId ? ' sel' : '') + '" data-id="' + c.id + '">' + AV.charSVG(c) + '<span>' + c.name + '</span></button>'; }).join('') + '</div>' +
       '<div class="row"><label class="photo-btn">📷 صورتي على البطل<input id="ph" type="file" accept="image/*" capture="user" hidden></label>' + (draft.photo ? '<button class="photo-btn" id="noph">إزالة الصورة</button>' : '') + '</div>' +
@@ -459,7 +487,7 @@
   /* ---- الخريطة ---- */
   function stars(n) { return '⭐'.repeat(n) + '☆'.repeat(3 - n); }
   function renderMap() {
-    var ci = curIdx(), html = ticker() + topbar(false) + '<div class="hero-banner glass rise">' + avatarHTML() + '<div><span class="sticker y">LEVEL UP</span><h2>مرحبًا يا ' + esc(S.name || 'بطل') + '!</h2><p>' + LEVELS.filter(lvDone).length + ' من ' + LEVELS.length + ' مستوى · ' + S.points + ' نقطة</p></div></div>';
+    var ci = curIdx(), html = ticker() + topbar(false) + '<div class="hero-banner glass rise">' + avatarHTML() + '<div><span class="sticker y">LEVEL UP</span><h2>مرحبًا يا ' + esc(S.name || 'بطل') + '!</h2><p>' + LEVELS.filter(lvDone).length + ' من ' + LEVELS.length + ' مستوى · ' + S.points + ' نقطة</p><button class="btn ghost" id="sz" style="margin-top:8px;padding:6px 14px"><img src="img/suzi.jpg" alt="" style="width:26px;height:26px;border-radius:8px;border:2px solid #111"> سوزي تتكلم 🔊</button></div></div>';
     WORLDS.forEach(function (w) {
       var ls = LEVELS.filter(function (l) { return l.w === w.id; }), done = ls.filter(lvDone).length;
       html += '<section class="world w' + w.id + ' glass rise"><div class="wt"><div class="wem">' + w.em + '</div><div style="flex:1"><h2>العالم ' + w.id + ': ' + w.name + '</h2><p>' + w.desc + '</p></div><span class="pill">' + done + '/' + ls.length + '</span></div><div class="bar"><i style="width:' + (done / ls.length * 100) + '%"></i></div></section>';
@@ -479,6 +507,7 @@
     wireTop(function () { });
     $app.querySelectorAll('.node').forEach(function (b) { b.onclick = function () { ac(); SFX.tap(); startLevel(LEVELS[+b.dataset.i]); }; });
     document.getElementById('sm').onclick = function () { ac(); var w = weakItems(4); if (!w.length) { toast('أنهِ مستوى واحدًا على الأقل ليتعرّف الذكاء الاصطناعي على أسلوبك'); return; } startLevel({ id: 'smart', smart: true, items: w, w: 0, n: 0 }); };
+    var szb = document.getElementById('sz'); if (szb) szb.onclick = function () { unlockAudio(); stopAudio(); play('n:' + HD.PHRASES.mapIntro, HD.PHRASES.mapIntro); toast('سوزي: اختر مستوى من الخريطة وأنا معك'); };
     $app.querySelectorAll('.gcard').forEach(function (b) { b.onclick = function () { ac(); SFX.tap(); startGame(b.dataset.g); }; });
     requestAnimationFrame(drawTrails);
     var cur = $app.querySelector('.node.cur'); if (cur) setTimeout(function () { cur.scrollIntoView({ block: 'center', behavior: 'smooth' }); }, 150);
@@ -548,9 +577,9 @@
   /* ============ الميكروفون ============ */
   var MIC = null;
   function abortMic() { if (MIC) { try { MIC.abort(); } catch (e) { } MIC = null; } }
-  function listen(cb, maxMs) {
+  function listen(cb, maxMs, cont) {
     var rec = new SR(), finals = [], interim = '', silence, hard, startT, ended = false, started = false, err = null;
-    rec.lang = 'ar-SA'; rec.continuous = true; rec.interimResults = true; rec.maxAlternatives = 5;
+    rec.lang = 'ar-SA'; rec.continuous = !!cont; rec.interimResults = true; rec.maxAlternatives = 5;
     function stop() { try { rec.stop(); } catch (e) { } }
     function arm() { clearTimeout(silence); silence = setTimeout(stop, 2200); }
     function textNow() { var t = finals.map(function (a) { return a[0]; }).join(' '); return (t + ' ' + interim).trim(); }
@@ -606,7 +635,7 @@
     $app.innerHTML = '<div class="play rise">' + topbar(true) +
       '<div class="row" style="justify-content:space-between"><span class="pill">' + (lv.smart ? '🧠 تمرين البطل الذكي' : 'المستوى ' + lv.n) + '</span><div class="gates">' + gems + '</div></div>' +
       '<div class="stage glass tilt">' + head + '<div class="read ' + (S.set.color ? 'color ' : '') + (it.kind === 'sentence' ? (it.text.split(' ').length > 7 ? 'story' : 'long') : '') + '" id="rd">' + readHTML(it.text) + '</div>' +
-      '<div class="coach"><div class="me">' + avatarHTML() + '</div><div class="bubble" id="bub">اضغط 🔊 واستمع، ثم اقرأ!</div></div><div class="heard" id="hd"></div></div>' +
+      '<div class="coach"><div class="me suzi"><img src="img/suzi.jpg" alt="سوزي"></div><div class="bubble" id="bub">اضغط 🔊 واستمع، ثم اقرأ!</div></div><div class="heard" id="hd"></div></div>' +
       (tiles && SR === undefined ? '<div class="banner">متصفحك لا يدعم التعرّف على الصوت، فاللعب بالنقر على الكلمات. لتجربة الميكروفون افتح اللعبة في Chrome أو Safari.</div>' : '') +
       '<div id="ctl"></div></div>';
     wireTop(function () { var m = modal('<h2 class="gold">نكمل لاحقًا؟</h2><p>تقدّمك محفوظ.</p><div class="row" style="margin-top:12px"><button class="btn ghost" id="c1">أكمل اللعب</button><button class="btn pink" id="c2">الخريطة</button></div>'); m.querySelector('#c1').onclick = m.close; m.querySelector('#c2').onclick = function () { go('map'); }; });
@@ -653,12 +682,15 @@
       var w = words[wi], wEl = rd.querySelector('.w[data-w="' + wi + '"]'); if (wEl) wEl.classList.add('say');
       var sy = HD.syllabify(w);
       if (slow || onlyBad) {
+        var pr = play('n:' + w, w); await wait(250);
+        var dur = (S.set.sound && A.cur && isFinite(A.cur.duration) && A.cur.duration > 0) ? A.cur.duration * 1000 - 250 : sy.length * 450, per = Math.max(240, dur / sy.length);
         for (var si = 0; si < sy.length; si++) {
           if (tok !== TOK) return;
           var cs = rd.querySelectorAll('.c[data-w="' + wi + '"][data-s="' + si + '"]'); cs.forEach(function (e) { e.classList.add('say'); });
-          await play('s:' + sy[si], sy[si]); cs.forEach(function (e) { e.classList.remove('say'); });
-          await wait(140);
+          await wait(per); cs.forEach(function (e) { e.classList.remove('say'); });
         }
+        await pr; if (wEl) wEl.classList.remove('say'); await wait(120);
+        continue;
       }
       if (tok !== TOK) return;
       await play('n:' + w, w); if (wEl) wEl.classList.remove('say'); await wait(120);
@@ -685,7 +717,7 @@
         var mm = document.getElementById('ml'); if (mm) mm.textContent = 'اضغط واقرأ';
         onMicEnd(e);
       }
-    }, Math.min(40000, 14000 + 2200 * Math.max(0, nw - 5)));
+    }, Math.min(40000, 14000 + 2200 * Math.max(0, nw - 5)), nw > 3);
   }
   function onMicEnd(e) {
     var err = e.err;
@@ -693,8 +725,9 @@
     if (err === 'audio-capture') { switchTiles('لم نجد ميكروفونًا في جهازك، فلنلعب بالنقر على الكلمات.'); return; }
     if (err === 'network') { switchTiles('تحتاج خدمة التعرّف على الصوت إلى الإنترنت. نلعب بالنقر الآن، ويمكنك العودة للميكروفون لاحقًا.'); return; }
     if (err === 'language-not-supported') { switchTiles('جهازك لا يدعم التعرّف على العربية، فلنلعب بالنقر.'); return; }
+    if (err && err !== 'no-speech' && err !== 'aborted' && err !== 'timeout') toast('مشكلة في الميكروفون (' + err + ')', 3500);
     if (!e.cands.length || err === 'no-speech' || err === 'timeout' || err === 'start-failed') {
-      G.noAudio++; SFX.soft(); coach('ما سمعتك جيدًا، قرّب الجهاز واضغط 🎤 مرة ثانية'); play('n:' + HD.PHRASES.yourTurn, HD.PHRASES.yourTurn);
+      G.noAudio++; SFX.soft(); coach('ما سمعتك جيدًا، قرّب الجهاز واضغط 🎤 مرة ثانية'); play('n:' + HD.PHRASES.micHelp, HD.PHRASES.micHelp);
       if (G.noAudio >= 3) { var m = modal('<h2 class="gold">الصوت لا يصل 🎧</h2><p>جرّب مكانًا أهدأ وقرّب الجهاز من فمك. أو العب بالنقر على الكلمات وسنكمل المغامرة.</p><div class="row" style="margin-top:12px"><button class="btn ghost" id="a1">أجرّب مرة أخرى</button><button class="btn" id="a2">العب بالنقر</button></div>'); m.querySelector('#a1').onclick = function () { G.noAudio = 0; m.close(); }; m.querySelector('#a2').onclick = function () { m.close(); S.set.mode = 'tiles'; save(); attemptUI(); }; }
       return;
     }
@@ -881,10 +914,11 @@
       '<button class="btn ghost" id="s1">' + (S.set.sound ? '🔊 الصوت: يعمل' : '🔇 الصوت: متوقف') + '</button>' +
       '<button class="btn ghost" id="s2">' + (S.set.color ? '🎨 تلوين المقاطع: يعمل' : '🎨 تلوين المقاطع: متوقف') + '</button>' +
       '<button class="btn ghost" id="s3">' + (S.set.mode === 'tiles' ? '🧩 طريقة اللعب: بالنقر' : S.set.mode === 'mic' ? '🎤 طريقة اللعب: ميكروفون' : '✨ طريقة اللعب: تلقائي') + '</button>' +
-      '<button class="btn ghost" id="s4">🦸 تغيير البطل</button><button class="btn ghost" id="s5">🧠 كيف يعمل الذكاء الاصطناعي؟</button>' + '</div>');
+      '<button class="btn ghost" id="s6">🔊 اختبار صوت سوزي</button><button class="btn ghost" id="s4">🦸 تغيير البطل</button><button class="btn ghost" id="s5">🧠 كيف يعمل الذكاء الاصطناعي؟</button>' + '</div>');
     m.querySelector('#s1').onclick = function () { S.set.sound = !S.set.sound; if (!S.set.sound) stopAudio(); save(); m.close(); openSettings(); };
     m.querySelector('#s2').onclick = function () { S.set.color = !S.set.color; save(); m.close(); if (view === 'play') renderGate(); else openSettings(); };
     m.querySelector('#s3').onclick = function () { S.set.mode = S.set.mode === 'auto' ? 'mic' : S.set.mode === 'mic' ? 'tiles' : 'auto'; G && (G.forceTiles = false); save(); m.close(); if (view === 'play') attemptUI(); openSettings(); };
+    m.querySelector('#s6').onclick = function () { unlockAudio(); stopAudio(); play('n:' + HD.PHRASES.soundTest, HD.PHRASES.soundTest).then(function () { toast('إذا لم تسمع الصوت: ارفع صوت الجهاز، وأغلق الوضع الصامت، وافتح اللعبة في Chrome أو Safari', 5000); }); };
     m.querySelector('#s4').onclick = function () { m.close(); draft = { charId: S.charId, photo: S.photo, name: S.name }; go('start'); };
     m.querySelector('#s5').onclick = function () { m.close(); aboutAI(); };
   }
