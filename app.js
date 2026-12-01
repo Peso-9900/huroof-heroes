@@ -315,7 +315,14 @@
   /* ============ الصوت ============ */
   var A = { idx: null, buf: null, urls: {}, cur: null, ready: null, vid: null, el: null, unlocked: false, suzi: null, lastWarn: 0 };
   var SZ = { map: null };
-  A.suzi = fetch('suzi.json').then(function (r) { return r.json(); }).then(function (m) { SZ.map = m; }).catch(function () { });
+  A.suzi = fetch('suzi.json').then(function (r) { return r.json(); }).then(function (m) {
+    SZ.map = m;
+    // تسخين الكاش: كل مقاطع الواجهة والحروف وأول الكلمات تُحمَّل مسبقًا حتى لا يتأخر الصوت
+    var seen = {}, n = 0;
+    Object.keys(m).forEach(function (k) { var f = m[k]; if (seen[f]) return; seen[f] = 1; var i = parseInt(f.slice(1), 10);
+      if (f.indexOf('ui') === 0 || f.charAt(0) === 'l' || (f.charAt(0) === 'w' && i <= 60) || (f.charAt(0) === 't' && i <= 6)) {
+        setTimeout(function () { fetch('audio/suzi/' + f).catch(function () { }); }, 40 * (n++ % 60) + 200); } });
+  }).catch(function () { });
   function loadVoice() {
     if (A.vid) return; A.vid = 'h2';
     A.ready = Promise.all([
@@ -345,7 +352,6 @@
     A.cur = null;
   }
   function play(key, text) {
-    loadVoice();
     return new Promise(function (res) {
       if (!S.set.sound || key.indexOf('s:') === 0) { setTimeout(res, S.set.sound ? 60 : 420); return; }
       var done = false, tm, el = getEl(), list = [], k = 0;
@@ -358,11 +364,16 @@
         if (p && p.catch) p.catch(function (err) { if (err && err.name === 'NotAllowedError') { soundBlocked(); fin(); } else next(); });
       }
       tm = setTimeout(fin, 14000);
-      Promise.race([Promise.all([A.suzi, A.ready]), wait(3000)]).then(function () {
+      // الملف الأساسي: لا ننتظر الحزمة المؤقتة أبدًا إلا إن لم يوجد مقطع للمفتاح
+      Promise.race([A.suzi, wait(1500)]).then(function () {
         if (done) return;
-        if (SZ.map && SZ.map[key]) list.push('audio/suzi/' + SZ.map[key]);
-        var u = clipURL(key); if (u) list.push(u);
-        next();
+        if (SZ.map && SZ.map[key]) { list.push('audio/suzi/' + SZ.map[key]); next(); return; }
+        loadVoice();
+        Promise.race([A.ready, wait(3000)]).then(function () {
+          if (done) return;
+          var u = clipURL(key); if (u) list.push(u);
+          next();
+        });
       });
     });
   }
